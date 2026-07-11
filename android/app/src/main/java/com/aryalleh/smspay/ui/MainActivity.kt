@@ -1,6 +1,7 @@
 package com.aryalleh.smspay.ui
 
 import android.Manifest
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -118,6 +119,15 @@ class MainActivity : AppCompatActivity() {
             append(if (permissionsGranted) getString(R.string.status_permissions_granted) else getString(R.string.status_permissions_missing))
         }
         binding.textStatus.text = statusText
+
+        val dotColorRes = when {
+            configured && permissionsGranted -> R.color.success
+            configured || permissionsGranted -> R.color.warning
+            else -> R.color.error
+        }
+        binding.statusDot.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, dotColorRes)
+        )
     }
 
     private fun observePendingCount() {

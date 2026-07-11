@@ -16,4 +16,10 @@
     <string name="notification_title">Aryalleh Pay فعال است</string>
     <string name="notification_text">در حال گوش‌دادن به پیامک‌های بانکی برای تشخیص پرداخت</string>
     <string name="pending_count">پیامک‌های در صف ارسال: %1$d</string>
+
+    <string name="app_subtitle">اتصال امن پیامک بانکی به درگاه پرداخت</string>
+    <string name="section_config">پیکربندی سرور</string>
+    <string name="section_permissions">دسترسی‌ها</string>
+    <string name="section_service">سرویس پس‌زمینه</string>
+    <string name="service_description">دریافت خودکار پیامک‌های بانکی حتی در پس‌زمینه</string>
 </resources>
