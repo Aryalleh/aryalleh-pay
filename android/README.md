@@ -2,6 +2,18 @@
 
 اپلیکیشن اندرویدی که پیامک‌های بانکی دریافتی روی گوشی را به‌صورت خودکار به سرور Aryalleh Pay (Cloudflare Pages) ارسال می‌کند تا پرداخت‌ها به‌صورت خودکار تشخیص داده شوند.
 
+## دانلود
+
+[![Download APK](https://img.shields.io/badge/Download-APK-4F46E5?style=for-the-badge)](https://github.com/Aryalleh/aryalleh-pay-apk/releases/download/Aryalleh-pay/app-debug.1.apk)
+
+آخرین نسخهٔ آماده‌نصب را می‌توانید از صفحهٔ [Releases](https://github.com/Aryalleh/aryalleh-pay-apk/releases/tag/Aryalleh-pay) دانلود کنید، یا مستقیماً فایل APK را از اینجا بگیرید:
+
+```
+https://github.com/Aryalleh/aryalleh-pay-apk/releases/download/Aryalleh-pay/app-debug.1.apk
+```
+
+> این یک build از نوع **debug و بدون امضای release** است (مناسب نصب مستقیم/sideload روی گوشی خودتان). موقع نصب باید «نصب از منابع ناشناس» را برای برنامه‌ای که فایل را باز می‌کند فعال کنید.
+
 > **نکته دربارهٔ تصاویر زیر:** این پروژه در یک محیط ابری بدون Android SDK / امولاتور ساخته شده، پس امکان گرفتن اسکرین‌شات واقعی از اجرای اپ وجود نداشت. تصاویر زیر **موکاپ (طرح‌واره)** هستند که مستقیماً از روی چیدمان واقعی (`app/src/main/res/layout/activity_main.xml`) و متن‌های واقعی (`strings.xml`) ساخته شده‌اند تا دقیقاً همان چیزی را نشان دهند که در اپ واقعی خواهید دید — اما اسکرین‌شات گرفته‌شده از دستگاه واقعی نیستند.
 
 ## تصاویر داخل اپ (موکاپ)
