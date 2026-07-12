@@ -1,57 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="360" height="740" viewBox="0 0 360 740" font-family="Tahoma, Arial, sans-serif">
-  <rect width="360" height="740" rx="36" fill="#0D0D0D"/>
-  <rect x="8" y="8" width="344" height="724" rx="30" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="900" viewBox="0 0 360 900" font-family="Tahoma, Arial, sans-serif">
+  <rect width="360" height="900" rx="36" fill="#0D0D0D"/>
+  <rect x="8" y="8" width="344" height="884" rx="30" fill="#F5F6FB"/>
 
   <!-- status bar -->
-  <rect x="8" y="8" width="344" height="28" rx="0" fill="#FFFFFF"/>
-  <text x="336" y="27" text-anchor="end" font-size="12" fill="#1A1A1A">9:41</text>
-  <text x="24" y="27" text-anchor="start" font-size="12" fill="#1A1A1A">4G</text>
+  <text x="336" y="34" text-anchor="end" font-size="12" fill="#111827">9:41</text>
+  <text x="24" y="34" text-anchor="start" font-size="12" fill="#111827">4G</text>
 
-  <!-- app bar -->
-  <rect x="8" y="36" width="344" height="52" fill="#1565C0"/>
-  <text x="336" y="68" text-anchor="end" font-size="18" fill="#FFFFFF" font-weight="bold">Aryalleh Pay SMS</text>
+  <!-- header -->
+  <rect x="24" y="52" width="46" height="46" rx="14" fill="#4F46E5"/>
+  <circle cx="47" cy="75" r="10" fill="#FFFFFF"/>
+  <text x="322" y="72" text-anchor="end" font-size="17" font-weight="bold" fill="#111827">Aryalleh Pay SMS</text>
+  <text x="322" y="90" text-anchor="end" font-size="11" fill="#6B7280">اتصال امن پیامک بانکی به درگاه پرداخت</text>
 
-  <!-- content -->
-  <g font-size="13" fill="#B00020">
-    <rect x="24" y="102" width="312" height="46" rx="6" fill="#FDEAEA"/>
-    <text x="324" y="122" text-anchor="end">تنظیمات ذخیره نشده است</text>
-    <text x="324" y="140" text-anchor="end">دسترسی پیامک اعطا نشده است</text>
-  </g>
+  <!-- status card -->
+  <rect x="24" y="114" width="312" height="66" rx="16" fill="#FFFFFF" stroke="#E5E7F0"/>
+  <circle cx="304" cy="147" r="6" fill="#DC2626"/>
+  <text x="290" y="136" text-anchor="end" font-size="10" fill="#6B7280">وضعیت</text>
+  <text x="290" y="153" text-anchor="end" font-size="11.5" fill="#111827">تنظیمات ذخیره نشده است</text>
+  <text x="290" y="169" text-anchor="end" font-size="11.5" fill="#111827">دسترسی پیامک اعطا نشده است</text>
 
-  <!-- base url field -->
-  <text x="324" y="176" text-anchor="end" font-size="12" fill="#666666">آدرس پایه سرور</text>
-  <rect x="24" y="184" width="312" height="44" rx="6" fill="#FFFFFF" stroke="#BBBBBB"/>
-  <text x="316" y="211" text-anchor="end" font-size="13" fill="#AAAAAA">https://aryalleh-pay.pages.dev</text>
+  <!-- server config card -->
+  <rect x="24" y="196" width="312" height="286" rx="16" fill="#FFFFFF" stroke="#E5E7F0"/>
+  <rect x="284" y="216" width="36" height="36" rx="10" fill="#EEF2FF"/>
+  <circle cx="302" cy="234" r="7" fill="#4F46E5"/>
+  <text x="272" y="238" text-anchor="end" font-size="14" font-weight="bold" fill="#111827">پیکربندی سرور</text>
 
-  <!-- token field -->
-  <text x="324" y="246" text-anchor="end" font-size="12" fill="#666666">توکن محرمانهٔ دریافت پیامک</text>
-  <rect x="24" y="254" width="312" height="44" rx="6" fill="#FFFFFF" stroke="#BBBBBB"/>
-  <text x="316" y="281" text-anchor="end" font-size="13" fill="#AAAAAA">••••••••••••••••</text>
+  <text x="312" y="274" text-anchor="end" font-size="11" fill="#6B7280">آدرس پایه سرور</text>
+  <rect x="44" y="282" width="272" height="46" rx="14" fill="#FFFFFF" stroke="#E5E7F0" stroke-width="1.2"/>
+  <circle cx="60" cy="305" r="6" fill="#9AA0AC"/>
+  <text x="300" y="309" text-anchor="end" font-size="12" fill="#9CA3AF">https://aryalleh-pay.pages.dev</text>
 
-  <!-- save button -->
-  <rect x="24" y="312" width="312" height="44" rx="6" fill="#1565C0"/>
-  <text x="180" y="339" text-anchor="middle" font-size="14" fill="#FFFFFF">ذخیره تنظیمات</text>
+  <text x="312" y="352" text-anchor="end" font-size="11" fill="#6B7280">توکن محرمانهٔ دریافت پیامک</text>
+  <rect x="44" y="360" width="272" height="46" rx="14" fill="#FFFFFF" stroke="#E5E7F0" stroke-width="1.2"/>
+  <circle cx="60" cy="383" r="6" fill="#9AA0AC"/>
+  <text x="300" y="387" text-anchor="end" font-size="12" fill="#9CA3AF">••••••••••••••••</text>
 
-  <!-- divider -->
-  <line x1="24" y1="380" x2="336" y2="380" stroke="#E0E0E0" stroke-width="1"/>
+  <rect x="44" y="422" width="272" height="46" rx="16" fill="#4F46E5"/>
+  <text x="180" y="450" text-anchor="middle" font-size="13.5" fill="#FFFFFF">✓ ذخیره تنظیمات</text>
 
-  <!-- permission button -->
-  <rect x="24" y="396" width="312" height="44" rx="6" fill="#FFFFFF" stroke="#1565C0" stroke-width="1.5"/>
-  <text x="180" y="423" text-anchor="middle" font-size="14" fill="#1565C0">اعطای دسترسی پیامک</text>
+  <!-- permissions card -->
+  <rect x="24" y="498" width="312" height="180" rx="16" fill="#FFFFFF" stroke="#E5E7F0"/>
+  <rect x="284" y="518" width="36" height="36" rx="10" fill="#EEF2FF"/>
+  <circle cx="302" cy="536" r="7" fill="#4F46E5"/>
+  <text x="272" y="540" text-anchor="end" font-size="14" font-weight="bold" fill="#111827">دسترسی‌ها</text>
 
-  <!-- battery button -->
-  <rect x="24" y="452" width="312" height="44" rx="6" fill="#FFFFFF" stroke="#1565C0" stroke-width="1.5"/>
-  <text x="180" y="479" text-anchor="middle" font-size="14" fill="#1565C0">معافیت از بهینه‌سازی باتری</text>
+  <rect x="44" y="562" width="272" height="44" rx="14" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+  <text x="180" y="589" text-anchor="middle" font-size="13" fill="#4F46E5">🛡 اعطای دسترسی پیامک</text>
 
-  <!-- service toggle row -->
-  <text x="324" y="536" text-anchor="end" font-size="14" fill="#1A1A1A">اجرای سرویس پس‌زمینه</text>
-  <rect x="24" y="520" width="44" height="24" rx="12" fill="#CCCCCC"/>
-  <circle cx="36" cy="532" r="10" fill="#FFFFFF"/>
+  <rect x="44" y="614" width="272" height="44" rx="14" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+  <text x="180" y="641" text-anchor="middle" font-size="13" fill="#4F46E5">🔋 معافیت از بهینه‌سازی باتری</text>
 
-  <!-- pending count -->
-  <text x="324" y="576" text-anchor="end" font-size="13" fill="#444444">پیامک‌های در صف ارسال: 0</text>
+  <!-- service toggle card -->
+  <rect x="24" y="694" width="312" height="76" rx="16" fill="#FFFFFF" stroke="#E5E7F0"/>
+  <rect x="284" y="712" width="36" height="36" rx="10" fill="#EEF2FF"/>
+  <circle cx="302" cy="730" r="7" fill="#4F46E5"/>
+  <text x="272" y="722" text-anchor="end" font-size="13" font-weight="bold" fill="#111827">سرویس پس‌زمینه</text>
+  <text x="272" y="740" text-anchor="end" font-size="10.5" fill="#6B7280">دریافت خودکار پیامک‌های بانکی حتی در پس‌زمینه</text>
+  <rect x="40" y="718" width="44" height="24" rx="12" fill="#D1D5DB"/>
+  <circle cx="52" cy="730" r="10" fill="#FFFFFF"/>
+
+  <!-- pending pill -->
+  <rect x="110" y="792" width="140" height="34" rx="17" fill="#F1F3FA"/>
+  <text x="180" y="814" text-anchor="middle" font-size="11.5" fill="#6B7280">➤ پیامک‌های در صف ارسال: 0</text>
 
   <!-- nav bar -->
-  <rect x="8" y="700" width="344" height="32" fill="#FFFFFF"/>
-  <circle cx="180" cy="716" r="6" fill="#DDDDDD"/>
+  <circle cx="180" cy="866" r="6" fill="#DDDDDD"/>
 </svg>
