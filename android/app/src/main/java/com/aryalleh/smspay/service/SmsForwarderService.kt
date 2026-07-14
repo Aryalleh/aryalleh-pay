@@ -11,6 +11,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.aryalleh.smspay.R
 import com.aryalleh.smspay.SmsPayApplication
+import com.aryalleh.smspay.data.AppLogger
+import com.aryalleh.smspay.data.LogEntry
 import com.aryalleh.smspay.ui.MainActivity
 import com.aryalleh.smspay.work.SmsSyncWorker
 import android.app.PendingIntent
@@ -24,7 +26,19 @@ class SmsForwarderService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, buildNotification())
         schedulePeriodicSync()
+        AppLogger.logAsync(
+            this, LogEntry.LEVEL_INFO, TAG,
+            "سرویس پس‌زمینه اجرا شد؛ بازارسال دوره‌ای هر ۱۵ دقیقه فعال است."
+        )
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        AppLogger.logAsync(
+            this, LogEntry.LEVEL_WARN, TAG,
+            "سرویس پس‌زمینه متوقف شد."
+        )
+        super.onDestroy()
     }
 
     private fun buildNotification() = NotificationCompat.Builder(this, SmsPayApplication.CHANNEL_ID)
@@ -59,6 +73,7 @@ class SmsForwarderService : Service() {
     }
 
     companion object {
+        private const val TAG = "Service"
         private const val NOTIFICATION_ID = 1001
 
         fun start(context: Context) {
