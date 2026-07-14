@@ -63,15 +63,30 @@ https://github.com/Aryalleh/aryalleh-pay-apk/releases/download/Aryalleh-pay/app-
 ```
 app/src/main/java/com/aryalleh/smspay/
 ├── SmsPayApplication.kt        # ساخت کانال نوتیفیکیشن
-├── data/                       # Room (صف پیامک) + EncryptedSharedPreferences
+├── data/                       # Room (صف پیامک + گزارش رویدادها) + EncryptedSharedPreferences
+│   ├── LogEntry.kt / LogDao.kt # جدول گزارش رویدادها
+│   └── AppLogger.kt            # نوشتن گزارش در Logcat و دیتابیس
 ├── network/SmsApi.kt           # درخواست HTTP به سرور
 ├── receiver/
 │   ├── SmsReceiver.kt          # دریافت SMS_RECEIVED و ثبت در صف
 │   └── BootReceiver.kt         # راه‌اندازی مجدد سرویس بعد از ری‌استارت گوشی
 ├── service/SmsForwarderService.kt  # Foreground Service + زمان‌بندی retry دوره‌ای
 ├── work/SmsSyncWorker.kt       # ارسال/تلاش‌مجدد پیامک‌های صف
-└── ui/MainActivity.kt          # صفحه تنظیمات
+└── ui/
+    ├── MainActivity.kt         # صفحه تنظیمات + نمایش گزارش‌ها
+    └── LogAdapter.kt           # نمایش ردیف‌های گزارش
 ```
+
+## گزارش رویدادها (Log channel)
+
+برای اینکه بفهمید **چرا یک پیامک ارسال نشد**، اپ حالا یک «کانال گزارش» دارد. هر مرحله از خط لولهٔ ارسال ثبت می‌شود:
+
+- دریافت پیامک و ثبت آن در صف
+- شروع/پایان هر دور ارسال و تعداد موفق/ناموفق
+- علت دقیق شکست هر ارسال (مثلاً `HTTP 401`، `timeout`، «آدرس یا توکن تنظیم نشده»)
+- اجرا/توقف سرویس پس‌زمینه
+
+این گزارش‌ها هم در **Logcat** (با تگ `AryallehPay`) و هم در یک جدول Room ذخیره می‌شوند و مستقیماً داخل اپ، در کارت «گزارش رویدادها»، قابل مشاهده‌اند. آخرین ۳۰۰ رویداد نگهداری می‌شود و با دکمهٔ «پاک کردن گزارش‌ها» می‌توان آن را خالی کرد.
 
 ## پیش‌نیازها
 

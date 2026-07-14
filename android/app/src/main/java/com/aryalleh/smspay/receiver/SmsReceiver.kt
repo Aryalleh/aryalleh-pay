@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.aryalleh.smspay.data.AppDatabase
+import com.aryalleh.smspay.data.AppLogger
 import com.aryalleh.smspay.data.PendingSms
 import com.aryalleh.smspay.work.SmsSyncWorker
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,11 @@ class SmsReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val dao = AppDatabase.getInstance(context).pendingSmsDao()
-                dao.insert(PendingSms(body = fullBody, receivedAt = receivedAt))
+                val id = dao.insert(PendingSms(body = fullBody, receivedAt = receivedAt))
+                AppLogger.info(
+                    context, TAG,
+                    "پیامک دریافت و در صف ثبت شد (#$id، ${fullBody.length} کاراکتر). درخواست ارسال زمان‌بندی شد."
+                )
 
                 val request = OneTimeWorkRequestBuilder<SmsSyncWorker>()
                     .setConstraints(
@@ -50,9 +55,18 @@ class SmsReceiver : BroadcastReceiver() {
                     ExistingWorkPolicy.REPLACE,
                     request
                 )
+            } catch (e: Exception) {
+                AppLogger.error(
+                    context, TAG,
+                    "خطا در ثبت/زمان‌بندی پیامک دریافتی: ${e.message ?: e.toString()}"
+                )
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "Receiver"
     }
 }

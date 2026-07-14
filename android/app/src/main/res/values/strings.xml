@@ -22,4 +22,10 @@
     <string name="section_permissions">دسترسی‌ها</string>
     <string name="section_service">سرویس پس‌زمینه</string>
     <string name="service_description">دریافت خودکار پیامک‌های بانکی حتی در پس‌زمینه</string>
+
+    <string name="section_logs">گزارش رویدادها</string>
+    <string name="logs_description">علت ارسال یا عدم‌ارسال پیامک‌ها را اینجا ببینید</string>
+    <string name="logs_empty">هنوز رویدادی ثبت نشده است. با دریافت اولین پیامک، گزارش‌ها اینجا نمایش داده می‌شوند.</string>
+    <string name="btn_clear_logs">پاک کردن گزارش‌ها</string>
+    <string name="logs_cleared">گزارش‌ها پاک شد</string>
 </resources>

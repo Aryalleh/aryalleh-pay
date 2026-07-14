@@ -15,8 +15,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.aryalleh.smspay.R
 import com.aryalleh.smspay.data.AppDatabase
+import com.aryalleh.smspay.data.AppLogger
 import com.aryalleh.smspay.data.AppPreferences
 import com.aryalleh.smspay.databinding.ActivityMainBinding
 import com.aryalleh.smspay.service.SmsForwarderService
@@ -26,6 +28,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPreferences
+    private val logAdapter = LogAdapter()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -55,7 +58,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.recyclerLogs.layoutManager = LinearLayoutManager(this)
+        binding.recyclerLogs.adapter = logAdapter
+        binding.btnClearLogs.setOnClickListener { clearLogs() }
+
         observePendingCount()
+        observeLogs()
         updateStatus()
     }
 
@@ -76,6 +84,9 @@ class MainActivity : AppCompatActivity() {
         prefs.baseUrl = url
         prefs.token = token
         updateStatus()
+        lifecycleScope.launch {
+            AppLogger.info(applicationContext, "Settings", "تنظیمات ذخیره شد. سرور: ${prefs.baseUrl}")
+        }
         Toast.makeText(this, getString(R.string.status_configured, url), Toast.LENGTH_SHORT).show()
     }
 
@@ -138,6 +149,27 @@ class MainActivity : AppCompatActivity() {
                     binding.textPendingCount.text = getString(R.string.pending_count, count)
                 }
             }
+        }
+    }
+
+    private fun observeLogs() {
+        val dao = AppDatabase.getInstance(this).logDao()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                dao.observeRecent(AppLogger.MAX_ENTRIES).collect { entries ->
+                    logAdapter.submitList(entries)
+                    binding.textLogsEmpty.visibility = if (entries.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+                    binding.recyclerLogs.visibility = if (entries.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun clearLogs() {
+        val dao = AppDatabase.getInstance(this).logDao()
+        lifecycleScope.launch {
+            dao.clear()
+            Toast.makeText(this@MainActivity, getString(R.string.logs_cleared), Toast.LENGTH_SHORT).show()
         }
     }
 }
