@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Aryalleh (https://github.com/Aryalleh)
+// Required Notice: keep this header in all copies. Noncommercial use only; see LICENSE and NOTICE. [id: f1183447-fe8b-4759-8220-853b6435a713]
 // functions/panel/services/[id]/cards.js — choose which cards this API key
 // (service) is allowed to show on its checkout page.
 import { getServiceById, getCards, getServiceCardIds, setServiceCards } from "../../../../lib/db.js";
