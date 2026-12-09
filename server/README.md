@@ -95,7 +95,7 @@ npm run deploy
 اختصاصی رو نصب کنید:
 
 - سورس اپ: پوشهٔ **[`android/`](../android/)** در همین مخزن
-- دانلود مستقیم APK: **[⬇️ Aryalleh-pay release](https://github.com/Aryalleh/aryalleh-pay-apk/releases/tag/Aryalleh-pay)**
+- دانلود مستقیم APK: **[⬇️ Aryalleh-pay release](https://github.com/Aryalleh/aryalleh-pay/releases/tag/Aryalleh-pay)**
 
 اپ رو روی گوشی‌ای نصب کنید که پیامک‌های بانکی رو دریافت می‌کنه، و در تنظیمات اپ دو
 مقدار زیر رو وارد کنید:

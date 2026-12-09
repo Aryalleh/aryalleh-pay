@@ -4,12 +4,12 @@
 
 ## دانلود
 
-[![Download APK](https://img.shields.io/badge/Download-APK-4F46E5?style=for-the-badge)](https://github.com/Aryalleh/aryalleh-pay-apk/releases/download/Aryalleh-pay/app-debug.1.apk)
+[![Download APK](https://img.shields.io/badge/Download-APK-4F46E5?style=for-the-badge)](https://github.com/Aryalleh/aryalleh-pay/releases/download/Aryalleh-pay/app-debug.1.apk)
 
-آخرین نسخهٔ آماده‌نصب را می‌توانید از صفحهٔ [Releases](https://github.com/Aryalleh/aryalleh-pay-apk/releases/tag/Aryalleh-pay) دانلود کنید، یا مستقیماً فایل APK را از اینجا بگیرید:
+آخرین نسخهٔ آماده‌نصب را می‌توانید از صفحهٔ [Releases](https://github.com/Aryalleh/aryalleh-pay/releases/tag/Aryalleh-pay) دانلود کنید، یا مستقیماً فایل APK را از اینجا بگیرید:
 
 ```
-https://github.com/Aryalleh/aryalleh-pay-apk/releases/download/Aryalleh-pay/app-debug.1.apk
+https://github.com/Aryalleh/aryalleh-pay/releases/download/Aryalleh-pay/app-debug.1.apk
 ```
 
 > این یک build از نوع **debug و بدون امضای release** است (مناسب نصب مستقیم/sideload روی گوشی خودتان). موقع نصب باید «نصب از منابع ناشناس» را برای برنامه‌ای که فایل را باز می‌کند فعال کنید.
