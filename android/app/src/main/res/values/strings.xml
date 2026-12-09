@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Aryalleh Pay SMS</string>
+
+    <string name="label_base_url">آدرس پایه سرور (مثلاً https://aryalleh-pay.pages.dev)</string>
+    <string name="label_token">توکن محرمانهٔ دریافت پیامک</string>
+    <string name="btn_save">ذخیره تنظیمات</string>
+    <string name="btn_request_permissions">اعطای دسترسی پیامک</string>
+    <string name="btn_ignore_battery">معافیت از بهینه‌سازی باتری</string>
+    <string name="label_service_toggle">اجرای سرویس پس‌زمینه</string>
+    <string name="label_status">وضعیت</string>
+    <string name="status_not_configured">تنظیمات ذخیره نشده است</string>
+    <string name="status_configured">تنظیمات ذخیره شد: %1$s</string>
+    <string name="status_permissions_missing">دسترسی پیامک اعطا نشده است</string>
+    <string name="status_permissions_granted">دسترسی پیامک فعال است</string>
+    <string name="notification_channel_name">سرویس دریافت پیامک بانکی</string>
+    <string name="notification_title">Aryalleh Pay فعال است</string>
+    <string name="notification_text">در حال گوش‌دادن به پیامک‌های بانکی برای تشخیص پرداخت</string>
+    <string name="pending_count">پیامک‌های در صف ارسال: %1$d</string>
+
+    <string name="app_subtitle">اتصال امن پیامک بانکی به درگاه پرداخت</string>
+    <string name="section_config">پیکربندی سرور</string>
+    <string name="section_permissions">دسترسی‌ها</string>
+    <string name="section_service">سرویس پس‌زمینه</string>
+    <string name="service_description">دریافت خودکار پیامک‌های بانکی حتی در پس‌زمینه</string>
+
+    <string name="section_logs">گزارش رویدادها</string>
+    <string name="logs_description">علت ارسال یا عدم‌ارسال پیامک‌ها را اینجا ببینید</string>
+    <string name="logs_empty">هنوز رویدادی ثبت نشده است. با دریافت اولین پیامک، گزارش‌ها اینجا نمایش داده می‌شوند.</string>
+    <string name="btn_clear_logs">پاک کردن گزارش‌ها</string>
+    <string name="logs_cleared">گزارش‌ها پاک شد</string>
+</resources>
