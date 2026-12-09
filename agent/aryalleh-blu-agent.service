@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright (c) 2026 Aryalleh (https://github.com/Aryalleh)
+[Unit]
+Description=AryallehPay Blu bank agent (reads deposits, posts them to AryallehPay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bluagent
+WorkingDirectory=/opt/aryalleh-blu-agent
+ExecStart=/opt/aryalleh-blu-agent/.venv/bin/python -u blu_agent.py run --interval 300
+Restart=always
+RestartSec=60
+# the server is small: never let Chromium take the relay down with it
+MemoryMax=600M
+Nice=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aryalleh-blu-agent/profiles
+# Chromium writes its caches under HOME
+Environment=HOME=/opt/aryalleh-blu-agent/profiles
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

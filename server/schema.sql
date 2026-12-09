@@ -88,7 +88,10 @@ CREATE TABLE IF NOT EXISTS card_agents (
     card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
     token_hash TEXT NOT NULL UNIQUE,
     created_at TEXT DEFAULT (datetime('now')),
-    seen_at    TEXT
+    seen_at    TEXT,
+    status         TEXT,  -- the agent's last report, shown in the panel
+    code_wanted_at TEXT,  -- the bank asked for its SMS code (panel → cards shows a box)
+    code           TEXT   -- typed in the panel, taken once by the agent
 );
 
 -- Deposits a bank agent read from a card's account. ext_id is the bank's own id (one row per deposit).

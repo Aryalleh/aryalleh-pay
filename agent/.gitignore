@@ -1,0 +1,4 @@
+accounts/*.env
+profiles/
+.venv/
+__pycache__/

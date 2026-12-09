@@ -60,7 +60,10 @@ function agentCell(c, a) {
     const form = (action, label, cls, confirm) => `<form class="inline" method="post" action="/panel/cards/${c.id}/agent"${confirm ? ` onsubmit="return confirm('${confirm}')"` : ""}>
             <input type="hidden" name="action" value="${action}"><button class="${cls}" type="submit">${label}</button></form>`;
     if (!a) return form("new", "ساخت توکن", "secondary");
-    return `<span class="muted" style="font-size:.8rem">${a.seen_at ? "آخرین تماس " + esc(a.seen_at) : "هنوز وصل نشده"}</span>
+    const code = a.code_wanted ? `<form class="inline" method="post" action="/panel/cards/${c.id}/code" style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+            <b style="color:#f59e0b">${a.code_given ? "کد فرستاده شد؛ منتظر عامل…" : "بانک کد پیامک می‌خواهد:"}</b>
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="width:110px" required><button type="submit">ثبت کد</button></form>` : "";
+    return `${code}<span class="muted" style="font-size:.8rem">${a.seen_at ? "آخرین تماس " + esc(a.seen_at) : "هنوز وصل نشده"}</span>${a.status ? `<div class="muted" style="font-size:.8rem;white-space:normal;max-width:260px">${esc(a.status)}</div>` : ""}
           ${form("new", "توکن تازه", "secondary", "توکن فعلی باطل می‌شود. ادامه؟")}${form("remove", "باطل", "danger", "عامل بانک این کارت قطع شود؟")}`;
 }
 

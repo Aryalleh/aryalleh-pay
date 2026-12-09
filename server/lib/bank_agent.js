@@ -10,7 +10,8 @@
 //   2. it is forwarded to the service: matched → "payment.confirmed" with a `deposit` object (one call);
 //      not matched → "deposit.received" to every service linked to the card (panel → services → allowed cards),
 //      so the seller can match it its own way (e.g. by the sender's registered card) and keep its ledger.
-import { createTransaction, updateCallbackStatus } from "./db.js";
+import { createTransaction, updateCallbackStatus, getBotSettings } from "./db.js";
+import { sendMessage } from "./telegram.js";
 
 const enc = new TextEncoder();
 
@@ -36,7 +37,9 @@ export async function removeCardAgent(env, cardId) {
 }
 
 export async function cardAgents(env) {
-    const { results } = await env.DB.prepare("SELECT card_id, created_at, seen_at FROM card_agents").all();
+    const { results } = await env.DB.prepare(
+        `SELECT card_id, created_at, seen_at, status, code IS NOT NULL AS code_given,
+                (code_wanted_at IS NOT NULL AND code_wanted_at > datetime('now', '-15 minutes')) AS code_wanted FROM card_agents`).all();
     return new Map((results || []).map((r) => [r.card_id, r]));
 }
 
@@ -189,3 +192,36 @@ export async function listDeposits(env, limit = 300) {
     return results || [];
 }
 
+
+// ── SMS code relay: the bank asks the agent (on a server, no screen) for the code it texted to the account owner ──
+
+/** The agent saw the bank's code screen: the panel shows a box for this card, and the admin hears it on Telegram. */
+export async function wantCode(env, card) {
+    await env.DB.prepare("UPDATE card_agents SET code_wanted_at = datetime('now'), code = NULL WHERE card_id = ?").bind(card.id).run();
+    const cfg = await getBotSettings(env);
+    if (cfg.bot_token && cfg.admin_chat_id) {
+        await sendMessage(cfg.bot_token, cfg.admin_chat_id,
+            `🔐 بانکِ کارت «${card.label}» کد پیامک می‌خواهد (برای صاحب حساب فرستاده شد).\nکد را در پنل ← کارت‌ها وارد کنید (تا ۱۵ دقیقه).`, null, null).catch(() => {});
+    }
+}
+
+/** The code typed in the panel, handed out once. */
+export async function takeCode(env, cardId) {
+    const r = await env.DB.prepare(
+        "SELECT code FROM card_agents WHERE card_id = ? AND code IS NOT NULL AND code_wanted_at > datetime('now', '-15 minutes')").bind(cardId).first();
+    if (!r) return null;
+    await env.DB.prepare("UPDATE card_agents SET code = NULL, code_wanted_at = NULL WHERE card_id = ?").bind(cardId).run();
+    return r.code;
+}
+
+export async function giveCode(env, cardId, code) {
+    const c = digits(code);
+    if (c.length < 4 || c.length > 8) return false;
+    const r = await env.DB.prepare(
+        "UPDATE card_agents SET code = ? WHERE card_id = ? AND code_wanted_at > datetime('now', '-15 minutes')").bind(c, cardId).run();
+    return !!r.meta.changes;
+}
+
+export async function setAgentStatus(env, cardId, status) {
+    await env.DB.prepare("UPDATE card_agents SET status = ? WHERE card_id = ?").bind(cut(status, 300), cardId).run();
+}
