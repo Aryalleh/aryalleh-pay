@@ -5,6 +5,7 @@
 import { authService, unauthorized } from "../../../lib/auth.js";
 import { findUniqueAmount, isAmountPending, createPendingPayment } from "../../../lib/db.js";
 import { jsonResponse } from "../../../lib/render.js";
+import { cardKey } from "../../../lib/bank_agent.js";
 
 export async function onRequestPost(context) {
     const { request, env } = context;
@@ -46,6 +47,11 @@ export async function onRequestPost(context) {
         }
 
         const result = await createPendingPayment(env, svc.id, orderId, finalAmount, description, expiresMinutes, redirectUrl);
+        // the payer's cards (optional): a bank deposit from one of them is matched to this payment first
+        const payerCards = [...new Set((Array.isArray(data.payer_cards) ? data.payer_cards : []).map(cardKey).filter(Boolean))].slice(0, 20);
+        if (payerCards.length) {
+            await env.DB.prepare("UPDATE pending_payments SET payer_cards = ? WHERE id = ?").bind(payerCards.join(","), result.id).run();
+        }
         const payUrl = `/pay/${result.pay_token}`;
         return jsonResponse({
             ok: true,

@@ -97,21 +97,35 @@ async function servicesForCard(env, cardId) {
     return (results || []).map((r) => r.id);
 }
 
-async function matchPayment(env, cardId, amount) {
+/** First 6 + last 4 digits of a card (a bank often shows the sender masked), or "". */
+export function cardKey(raw) {
+    const d = digits(raw);
+    if (d.length === 16) return d.slice(0, 6) + d.slice(12);
+    return d.length === 10 ? d : "";
+}
+
+/** The pending payment this deposit pays: same amount and the sender is one of the payer's cards (the seller named
+ *  them on the invoice), else same amount alone (amounts are unique among pending payments). */
+async function matchPayment(env, cardId, amount, senderCard) {
     const ids = await servicesForCard(env, cardId);
     if (!ids.length) return null;
-    return env.DB.prepare(
-        `SELECT p.*, s.callback_url, s.name AS service_name FROM pending_payments p JOIN services s ON s.id = p.service_id
+    const base = `SELECT p.*, s.callback_url, s.name AS service_name FROM pending_payments p JOIN services s ON s.id = p.service_id
          WHERE p.amount_rials = ? AND p.status = 'pending' AND (p.expires_at IS NULL OR p.expires_at > datetime('now'))
-           AND p.service_id IN (${ids.map(() => "?").join(",")})
-         ORDER BY p.created_at ASC LIMIT 1`
-    ).bind(amount, ...ids).first();
+           AND p.service_id IN (${ids.map(() => "?").join(",")})`;
+    const key = cardKey(senderCard);
+    if (key) {
+        const p = await env.DB.prepare(base + " AND (',' || COALESCE(p.payer_cards, '') || ',') LIKE ? ORDER BY p.created_at ASC LIMIT 1")
+            .bind(amount, ...ids, `%,${key},%`).first();
+        if (p) return { ...p, match_method: "card" };
+    }
+    const p = await env.DB.prepare(base + " ORDER BY p.created_at ASC LIMIT 1").bind(amount, ...ids).first();
+    return p ? { ...p, match_method: "amount" } : null;
 }
 
 const depositJson = (d, card) => ({
     id: d.id, ext_id: d.ext_id, amount_rials: d.amount_rials, paid_at: d.paid_at,
     sender_card: d.sender_card, sender_name: d.sender_name, tracking_no: d.tracking_no, description: d.description,
-    card_number: card.card_number, card_label: card.label,
+    card_number: card.card_number, card_label: card.label, match_method: d.match_method || null,
 });
 
 async function post(url, payload) {
@@ -181,12 +195,12 @@ export async function ingestDeposits(env, card, rows) {
         if (!ins.meta.changes) continue;
         out.inserted++;
         const depositId = ins.meta.last_row_id;
-        const p = await matchPayment(env, card.id, amount);
+        const p = await matchPayment(env, card.id, amount, t.counterparty_card ?? t.sender_card);
         if (p) {
             // claim the payment first: an SMS for the same deposit arriving at the same moment can't use it twice
             const won = await env.DB.prepare("UPDATE pending_payments SET status = 'matched' WHERE id = ? AND status = 'pending'").bind(p.id).run();
             if (won.meta.changes) {
-                await env.DB.prepare("UPDATE bank_deposits SET matched_payment_id = ? WHERE id = ?").bind(p.id, depositId).run();
+                await env.DB.prepare("UPDATE bank_deposits SET matched_payment_id = ?, match_method = ? WHERE id = ?").bind(p.id, p.match_method, depositId).run();
                 await createTransaction(env, p, null, cut(t.tx_date, 32));
                 out.matched++;
             } else out.unmatched++;
