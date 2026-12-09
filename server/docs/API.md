@@ -44,7 +44,7 @@ Content-Type: application/json
 | `amount_rials` | integer | yes | Exact amount in Rials. Must be unique among currently-pending payments **across the whole gateway** (see below). |
 | `description` | string | no | Shown to the customer on the checkout page. |
 | `redirect_url` | string | no | Where the customer is sent after the checkout page detects payment. If omitted, the checkout page just shows a success state in place. |
-| `payer_cards` | string[] | no | The payer's own bank cards (16 digits, or masked like `603799******1234`). A deposit a bank agent reads from one of them is matched to this payment first; only the first 6 and last 4 digits are kept. Deposits from other cards still match by amount. The forwarded `deposit` says `match_method`: `card` or `amount`. |
+| `payer_cards` | string[] | no | The payer's own bank cards (16 digits, or masked like `603799******1234`). A deposit a bank agent reads from one of them is matched to this payment first (a masked sender card is compared by its first 6 and last 4 digits). Deposits from other cards still match by amount. The forwarded `deposit` says `match_method`: `card` or `amount`. |
 
 **Expiry is controlled entirely by the panel, not by the request.** There is
 no `expires_minutes` request field — every payment's expiry is set to this

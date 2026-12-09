@@ -97,11 +97,19 @@ async function servicesForCard(env, cardId) {
     return (results || []).map((r) => r.id);
 }
 
-/** First 6 + last 4 digits of a card (a bank often shows the sender masked), or "". */
+/** A card as kept on an invoice: all 16 digits, or first 6 + last 4 when only a masked one is known; "" if neither. */
 export function cardKey(raw) {
     const d = digits(raw);
-    if (d.length === 16) return d.slice(0, 6) + d.slice(12);
-    return d.length === 10 ? d : "";
+    return d.length === 16 || d.length === 10 ? d : "";
+}
+
+/** True when two cards (16 digits, or 6 + 4 from a masked one) can be the same card. */
+export function sameCard(a, b) {
+    const x = cardKey(a), y = cardKey(b);
+    if (!x || !y) return false;
+    if (x.length === 16 && y.length === 16) return x === y;
+    const short = (c) => (c.length === 16 ? c.slice(0, 6) + c.slice(12) : c);
+    return short(x) === short(y);
 }
 
 /** The pending payment this deposit pays: same amount and the sender is one of the payer's cards (the seller named
@@ -109,17 +117,19 @@ export function cardKey(raw) {
 async function matchPayment(env, cardId, amount, senderCard) {
     const ids = await servicesForCard(env, cardId);
     if (!ids.length) return null;
-    const base = `SELECT p.*, s.callback_url, s.name AS service_name FROM pending_payments p JOIN services s ON s.id = p.service_id
+    const { results } = await env.DB.prepare(
+        `SELECT p.*, s.callback_url, s.name AS service_name FROM pending_payments p JOIN services s ON s.id = p.service_id
          WHERE p.amount_rials = ? AND p.status = 'pending' AND (p.expires_at IS NULL OR p.expires_at > datetime('now'))
-           AND p.service_id IN (${ids.map(() => "?").join(",")})`;
-    const key = cardKey(senderCard);
-    if (key) {
-        const p = await env.DB.prepare(base + " AND (',' || COALESCE(p.payer_cards, '') || ',') LIKE ? ORDER BY p.created_at ASC LIMIT 1")
-            .bind(amount, ...ids, `%,${key},%`).first();
-        if (p) return { ...p, match_method: "card" };
+           AND p.service_id IN (${ids.map(() => "?").join(",")})
+         ORDER BY p.created_at ASC LIMIT 20`
+    ).bind(amount, ...ids).all();
+    const rows = results || [];
+    if (!rows.length) return null;
+    if (cardKey(senderCard)) {
+        const byCard = rows.find((p) => String(p.payer_cards || "").split(",").some((c) => sameCard(c, senderCard)));
+        if (byCard) return { ...byCard, match_method: "card" };
     }
-    const p = await env.DB.prepare(base + " ORDER BY p.created_at ASC LIMIT 1").bind(amount, ...ids).first();
-    return p ? { ...p, match_method: "amount" } : null;
+    return { ...rows[0], match_method: "amount" };
 }
 
 const depositJson = (d, card) => ({
