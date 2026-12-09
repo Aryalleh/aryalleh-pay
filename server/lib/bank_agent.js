@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Aryalleh (https://github.com/Aryalleh)
+// Required Notice: keep this header in all copies. Noncommercial use only; see LICENSE and NOTICE. [id: f1183447-fe8b-4759-8220-853b6435a713]
+// lib/bank_agent.js — deposits read straight from a bank account by a bank agent (the Hamyar bank-agent phone app
+// reading Blu). The SMS path matches by amount only; a bank agent also gives the sender's card, name and tracking
+// number, and which of our cards received the money.
+//
+// For each new deposit on a card:
+//   1. it is matched to a pending payment of a service allowed to use that card (same exact amount), like an SMS;
+//   2. it is forwarded to the service: matched → "payment.confirmed" with a `deposit` object (one call);
+//      not matched → "deposit.received" to every service linked to the card (panel → services → allowed cards),
+//      so the seller can match it its own way (e.g. by the sender's registered card) and keep its ledger.
+import { createTransaction, updateCallbackStatus } from "./db.js";
+
+const enc = new TextEncoder();
+
+export async function sha256Hex(s) {
+    const d = await crypto.subtle.digest("SHA-256", enc.encode(s));
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A new agent token for a card (replaces the old one). Shown once; only its hash is kept. */
+export async function newCardAgentToken(env, cardId) {
+    const raw = new Uint8Array(24);
+    crypto.getRandomValues(raw);
+    const token = "apb_" + [...raw].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await env.DB.prepare(
+        `INSERT INTO card_agents (card_id, token_hash) VALUES (?, ?)
+         ON CONFLICT(card_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = datetime('now'), seen_at = NULL`
+    ).bind(cardId, await sha256Hex(token)).run();
+    return token;
+}
+
+export async function removeCardAgent(env, cardId) {
+    await env.DB.prepare("DELETE FROM card_agents WHERE card_id = ?").bind(cardId).run();
+}
+
+export async function cardAgents(env) {
+    const { results } = await env.DB.prepare("SELECT card_id, created_at, seen_at FROM card_agents").all();
+    return new Map((results || []).map((r) => [r.card_id, r]));
+}
+
+/** The active card whose agent token is in the Authorization header, or null. */
+export async function agentCard(request, env) {
+    const auth = request.headers.get("Authorization") || "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!token.startsWith("apb_")) return null;
+    const card = await env.DB.prepare(
+        `SELECT c.* FROM card_agents a JOIN cards c ON c.id = a.card_id WHERE a.token_hash = ? AND c.is_active = 1`
+    ).bind(await sha256Hex(token)).first();
+    if (card) await env.DB.prepare("UPDATE card_agents SET seen_at = datetime('now') WHERE card_id = ?").bind(card.id).run();
+    return card;
+}
+
+/** Of the bank's ids, the ones not stored yet for this card (the agent opens only those). */
+export async function newDepositIds(env, cardId, ids) {
+    const list = [...new Set((ids || []).map((x) => String(x).slice(0, 120)).filter(Boolean))].slice(0, 200);
+    const known = new Set();
+    for (let i = 0; i < list.length; i += 50) {
+        const part = list.slice(i, i + 50);
+        const { results } = await env.DB.prepare(
+            `SELECT ext_id FROM bank_deposits WHERE card_id = ? AND ext_id IN (${part.map(() => "?").join(",")})`
+        ).bind(cardId, ...part).all();
+        for (const r of results || []) known.add(r.ext_id);
+    }
+    return list.filter((x) => !known.has(x));
+}
+
+const digits = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+const cut = (s, n) => (s == null || s === "" ? null : String(s).slice(0, n));
+
+/** Services that may receive money on this card: linked to it, or not limited to any card. */
+async function servicesForCard(env, cardId) {
+    const { results } = await env.DB.prepare(
+        `SELECT s.id FROM services s WHERE s.is_active = 1 AND (
+           EXISTS (SELECT 1 FROM service_cards sc WHERE sc.service_id = s.id AND sc.card_id = ?)
+           OR NOT EXISTS (SELECT 1 FROM service_cards sc WHERE sc.service_id = s.id))`
+    ).bind(cardId).all();
+    return (results || []).map((r) => r.id);
+}
+
+async function matchPayment(env, cardId, amount) {
+    const ids = await servicesForCard(env, cardId);
+    if (!ids.length) return null;
+    return env.DB.prepare(
+        `SELECT p.*, s.callback_url, s.name AS service_name FROM pending_payments p JOIN services s ON s.id = p.service_id
+         WHERE p.amount_rials = ? AND p.status = 'pending' AND (p.expires_at IS NULL OR p.expires_at > datetime('now'))
+           AND p.service_id IN (${ids.map(() => "?").join(",")})
+         ORDER BY p.created_at ASC LIMIT 1`
+    ).bind(amount, ...ids).first();
+}
+
+const depositJson = (d, card) => ({
+    id: d.id, ext_id: d.ext_id, amount_rials: d.amount_rials, paid_at: d.paid_at,
+    sender_card: d.sender_card, sender_name: d.sender_name, tracking_no: d.tracking_no, description: d.description,
+    card_number: card.card_number, card_label: card.label,
+});
+
+async function post(url, payload) {
+    try {
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const text = (await r.text()).slice(0, 500);
+        return { ok: r.ok, text: `${r.status} ${text}` };
+    } catch (e) {
+        return { ok: false, text: String(e?.message || e).slice(0, 500) };
+    }
+}
+
+/** Sends a stored deposit to its service(s) again (also used for the first send). Returns the new forward status. */
+export async function forwardDeposit(env, depositId) {
+    const d = await env.DB.prepare("SELECT * FROM bank_deposits WHERE id = ?").bind(depositId).first();
+    if (!d) return "missing";
+    const card = await env.DB.prepare("SELECT * FROM cards WHERE id = ?").bind(d.card_id).first();
+    let targets = [];
+    let payload;
+    let txId = null;
+    if (d.matched_payment_id) {
+        const p = await env.DB.prepare(
+            `SELECT p.*, s.callback_url FROM pending_payments p JOIN services s ON s.id = p.service_id WHERE p.id = ?`
+        ).bind(d.matched_payment_id).first();
+        const tx = await env.DB.prepare("SELECT id FROM transactions WHERE payment_id = ? ORDER BY id DESC LIMIT 1").bind(d.matched_payment_id).first();
+        txId = tx?.id ?? null;
+        if (p?.callback_url) targets = [p.callback_url];
+        payload = { event: "payment.confirmed", order_id: p?.order_id, amount_rials: d.amount_rials, paid_at: d.paid_at, tx_id: txId, source: "bank", deposit: depositJson(d, card || {}) };
+    } else {
+        const { results } = await env.DB.prepare(
+            `SELECT DISTINCT s.callback_url FROM service_cards sc JOIN services s ON s.id = sc.service_id
+             WHERE sc.card_id = ? AND s.is_active = 1 AND s.callback_url IS NOT NULL AND s.callback_url != ''`
+        ).bind(d.card_id).all();
+        targets = (results || []).map((r) => r.callback_url);
+        payload = { event: "deposit.received", amount_rials: d.amount_rials, paid_at: d.paid_at, source: "bank", deposit: depositJson(d, card || {}) };
+    }
+    if (!targets.length) {
+        await env.DB.prepare("UPDATE bank_deposits SET forward_status = 'none', forward_response = NULL WHERE id = ?").bind(d.id).run();
+        return "none";
+    }
+    const results = [];
+    for (const url of targets) results.push(await post(url, payload));
+    const ok = results.every((r) => r.ok);
+    const text = results.map((r) => r.text).join(" | ").slice(0, 500);
+    await env.DB.prepare("UPDATE bank_deposits SET forward_status = ?, forward_response = ? WHERE id = ?").bind(ok ? "success" : "failed", text, d.id).run();
+    if (txId) await updateCallbackStatus(env, txId, ok ? "success" : "failed", text);
+    return ok ? "success" : "failed";
+}
+
+/**
+ * Stores new incoming deposits for a card, matches them and forwards them. Outgoing rows are ignored (money out is
+ * the seller's business). Returns counts.
+ */
+export async function ingestDeposits(env, card, rows) {
+    const out = { received: 0, inserted: 0, matched: 0, unmatched: 0, forward_failed: 0 };
+    for (const t of (Array.isArray(rows) ? rows : []).slice(0, 200)) {
+        if (String(t?.direction ?? "IN").toUpperCase() !== "IN") continue;
+        out.received++;
+        const amount = Math.trunc(Number(digits(String(t.amount_rial ?? t.amount_rials ?? "").split(".")[0])));
+        const extId = cut(t.id ?? t.ext_id, 120);
+        if (!amount || !extId) continue;
+        const ins = await env.DB.prepare(
+            `INSERT OR IGNORE INTO bank_deposits (card_id, ext_id, amount_rials, paid_at, sender_card, sender_name, tracking_no, description)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(card.id, extId, amount, cut(t.tx_date ?? t.paid_at, 32), cut(digits(t.counterparty_card ?? t.sender_card) || null, 40),
+            cut(t.counterparty_name ?? t.sender_name, 120), cut(t.tracking_no, 40), cut(t.description, 300)).run();
+        if (!ins.meta.changes) continue;
+        out.inserted++;
+        const depositId = ins.meta.last_row_id;
+        const p = await matchPayment(env, card.id, amount);
+        if (p) {
+            // claim the payment first: an SMS for the same deposit arriving at the same moment can't use it twice
+            const won = await env.DB.prepare("UPDATE pending_payments SET status = 'matched' WHERE id = ? AND status = 'pending'").bind(p.id).run();
+            if (won.meta.changes) {
+                await env.DB.prepare("UPDATE bank_deposits SET matched_payment_id = ? WHERE id = ?").bind(p.id, depositId).run();
+                await createTransaction(env, p, null, cut(t.tx_date, 32));
+                out.matched++;
+            } else out.unmatched++;
+        } else out.unmatched++;
+        if ((await forwardDeposit(env, depositId)) === "failed") out.forward_failed++;
+    }
+    return out;
+}
+
+export async function listDeposits(env, limit = 300) {
+    const { results } = await env.DB.prepare(
+        `SELECT d.*, c.label AS card_label, p.order_id, s.name AS service_name FROM bank_deposits d
+         JOIN cards c ON c.id = d.card_id
+         LEFT JOIN pending_payments p ON p.id = d.matched_payment_id
+         LEFT JOIN services s ON s.id = p.service_id
+         ORDER BY d.id DESC LIMIT ?`
+    ).bind(limit).all();
+    return results || [];
+}
+

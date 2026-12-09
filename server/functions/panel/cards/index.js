@@ -3,12 +3,13 @@
 // Required Notice: keep this header in all copies. Noncommercial use only; see LICENSE and NOTICE. [id: f1183447-fe8b-4759-8220-853b6435a713]
 // functions/panel/cards/index.js — list + create bank cards
 import { getCards, createCard } from "../../../lib/db.js";
+import { cardAgents } from "../../../lib/bank_agent.js";
 import { readFlash, redirectWithFlash } from "../../../lib/session.js";
 import { renderPage, esc } from "../../../lib/render.js";
 
 export async function onRequestGet(context) {
     const { request, env } = context;
-    const [cards, flash] = [await getCards(env, false), readFlash(request)];
+    const [cards, flash, agents] = [await getCards(env, false), readFlash(request), await cardAgents(env)];
 
     const rows = cards.map((c) => `
       <tr>
@@ -17,6 +18,7 @@ export async function onRequestGet(context) {
         <td class="mono">${esc(c.sheba)}</td>
         <td>${esc(c.owner_name)}</td>
         <td><span class="badge ${c.is_active ? "ok" : "off"}">${c.is_active ? "فعال" : "غیرفعال"}</span></td>
+        <td style="white-space:nowrap">${agentCell(c, agents.get(c.id))}</td>
         <td style="white-space:nowrap">
           <form class="inline" method="post" action="/panel/cards/${c.id}/toggle">
             <button class="secondary" type="submit">${c.is_active ? "غیرفعال کردن" : "فعال کردن"}</button>
@@ -45,12 +47,21 @@ export async function onRequestGet(context) {
 <div class="card-box">
   <h3 style="margin-top:0">لیست کارت‌ها</h3>
   <table>
-    <thead><tr><th>عنوان</th><th>شماره کارت</th><th>شبا</th><th>صاحب حساب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="6" class="muted">هنوز کارتی ثبت نشده</td></tr>`}</tbody>
+    <thead><tr><th>عنوان</th><th>شماره کارت</th><th>شبا</th><th>صاحب حساب</th><th>وضعیت</th><th>عامل بانک</th><th>عملیات</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="7" class="muted">هنوز کارتی ثبت نشده</td></tr>`}</tbody>
   </table>
-  <p class="muted" style="margin-top:12px">برای محدود کردن یک سرویس (API Key) به کارت‌های خاص، از صفحهٔ «سرویس‌ها» گزینهٔ «کارت‌های مجاز» را استفاده کنید.</p>
+  <p class="muted" style="margin-top:12px">«عامل بانک» گوشی‌ای است که حساب این کارت (مثلاً بلو) را می‌خواند و واریزی‌ها را با کارت و نام فرستنده می‌فرستد (اپ «عامل بانک همیار»). واریزی‌ها با پرداخت‌های در انتظار سرویس‌های مجاز همین کارت تطبیق می‌خورند؛ آن‌هایی که تطبیق نخورند برای سرویس‌هایی که این کارت را در «کارت‌های مجاز» دارند فرستاده می‌شوند.</p>
+  <p class="muted">برای محدود کردن یک سرویس (API Key) به کارت‌های خاص، از صفحهٔ «سرویس‌ها» گزینهٔ «کارت‌های مجاز» را استفاده کنید.</p>
 </div>`,
     });
+}
+
+function agentCell(c, a) {
+    const form = (action, label, cls, confirm) => `<form class="inline" method="post" action="/panel/cards/${c.id}/agent"${confirm ? ` onsubmit="return confirm('${confirm}')"` : ""}>
+            <input type="hidden" name="action" value="${action}"><button class="${cls}" type="submit">${label}</button></form>`;
+    if (!a) return form("new", "ساخت توکن", "secondary");
+    return `<span class="muted" style="font-size:.8rem">${a.seen_at ? "آخرین تماس " + esc(a.seen_at) : "هنوز وصل نشده"}</span>
+          ${form("new", "توکن تازه", "secondary", "توکن فعلی باطل می‌شود. ادامه؟")}${form("remove", "باطل", "danger", "عامل بانک این کارت قطع شود؟")}`;
 }
 
 export async function onRequestPost(context) {

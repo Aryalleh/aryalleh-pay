@@ -21,6 +21,7 @@ const NAV_ITEMS = [
     { href: "/panel/payments", key: "payments", label: "پرداخت‌ها" },
     { href: "/panel/transactions", key: "transactions", label: "تراکنش‌ها" },
     { href: "/panel/sms", key: "sms", label: "آرشیو پیامک‌ها" },
+    { href: "/panel/deposits", key: "deposits", label: "واریزی‌های بانک" },
     { href: "/panel/reconcile", key: "reconcile", label: "تطبیق صورتحساب" },
     { href: "/panel/settings", key: "settings", label: "تنظیمات" },
 ];

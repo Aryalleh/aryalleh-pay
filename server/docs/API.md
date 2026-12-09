@@ -340,3 +340,30 @@ bot's confirm button do.
 - Rotating your service token (panel → Services → "توکن جدید") invalidates
   the old one immediately — update your backend config before rotating in
   production.
+
+---
+
+## Bank agent (deposits read from a bank account)
+
+A bank agent reads one of the gateway's cards' bank account (e.g. Blu) and posts its incoming deposits, with the
+sender's card, name and tracking number. Make its token at panel → کارت‌ها → «ساخت توکن» (`apb_…`, shown once;
+«توکن تازه» replaces it, «باطل» revokes it). All three calls: `POST`, `Authorization: Bearer apb_…`, JSON.
+
+| Path | Body | Answer |
+|---|---|---|
+| `/api/bank/ping` | — | `{ok, card: {label, last4, owner_name}}` |
+| `/api/bank/known` | `{ids: [...]}` (the bank's transaction ids) | `{ok, new: [...]}` the ids not stored yet |
+| `/api/bank/deposits` | `{transactions: [{id, tx_date, direction, amount_rial, counterparty_card, counterparty_name, tracking_no, description}]}` | `{ok, received, inserted, matched, unmatched, forward_failed}` |
+
+Only `direction: "IN"` rows are kept; a deposit is stored once per card and bank id. Each new one is matched to the
+oldest pending payment with the same amount among the services allowed on that card (services → allowed cards; a
+service with no card list may use any card). Then the service's `callback_url` gets:
+
+- matched: `{"event": "payment.confirmed", order_id, amount_rials, paid_at, tx_id, "source": "bank", deposit: {...}}`
+- not matched: `{"event": "deposit.received", amount_rials, paid_at, "source": "bank", deposit: {...}}`, sent to every
+  service that lists this card, so the seller can match it its own way (for example by the sender's card).
+
+`deposit` = `{id, ext_id, amount_rials, paid_at, sender_card, sender_name, tracking_no, description, card_number, card_label}`.
+Panel → «واریزی‌های بانک» lists them with the delivery status and a resend button for failed callbacks.
+
+Existing databases: `wrangler d1 execute aryalleh_pay --remote --file=migrations/0002_bank_agents.sql`.
