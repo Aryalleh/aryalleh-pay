@@ -261,3 +261,21 @@ export async function giveCode(env, cardId, code) {
 export async function setAgentStatus(env, cardId, status) {
     await env.DB.prepare("UPDATE card_agents SET status = ? WHERE card_id = ?").bind(cut(status, 300), cardId).run();
 }
+
+// ── wake: the agent reads the bank rarely (Blu should not see a bot); a money SMS from the bank wakes it for that card ──
+
+/** The bank's SMS about money moving on the account (not a login code or an ad): "بلو / واریز پول …ریال". */
+const MONEY_SMS = /^\s*بلو[\s\S]*?(واریز|برداشت|انتقال)[\s\S]*?ریال/;
+
+/** {wake}: a money SMS for this card arrived after its last good read. With {read: true} the agent says it just read. */
+export async function agentWake(env, card, body) {
+    if (body?.read) {
+        await env.DB.prepare("UPDATE card_agents SET read_at = datetime('now') WHERE card_id = ?").bind(card.id).run();
+        return { wake: false };
+    }
+    const a = await env.DB.prepare("SELECT sms_wake, read_at, created_at FROM card_agents WHERE card_id = ?").bind(card.id).first();
+    if (!a?.sms_wake) return { wake: false };
+    const { results } = await env.DB.prepare(
+        "SELECT raw_message FROM sms_logs WHERE received_at > ? ORDER BY id DESC LIMIT 30").bind(a.read_at || a.created_at).all();
+    return { wake: (results || []).some((m) => MONEY_SMS.test(m.raw_message || "")) };
+}

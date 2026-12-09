@@ -9,7 +9,7 @@ Wants=network-online.target
 Type=simple
 User=bluagent
 WorkingDirectory=/opt/aryalleh-blu-agent
-ExecStart=/opt/aryalleh-blu-agent/.venv/bin/python -u blu_agent.py run --interval 300
+ExecStart=/opt/aryalleh-blu-agent/.venv/bin/python -u blu_agent.py run --interval 18000
 Restart=always
 RestartSec=60
 # the server is small: never let Chromium take the relay down with it

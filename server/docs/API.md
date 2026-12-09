@@ -386,3 +386,7 @@ If no one gives it, a Blu login SMS that reaches `/api/sms/receive` after the re
 Passwords are AES-GCM encrypted with the `BANK_LOGIN_KEY` secret. The agent server lists them with
 `POST /api/bank/accounts` (`Bearer <AGENT_SERVER_TOKEN>`) and calls the other `/api/bank/*` endpoints with the same
 token plus `X-Card-Id: <card_id>`.
+
+`POST /api/bank/wake` (agent): `{wake}` is true when, since the card's last good read, a Blu money SMS ("واریز پول",
+"برداشت پول", "انتقال") reached `/api/sms/receive` and the card has `card_agents.sms_wake = 1` (its owner's phone forwards
+here). Body `{read: true}` records a good read. The agent reads every 5 hours otherwise, so the bank does not see a bot.

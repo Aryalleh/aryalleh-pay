@@ -18,7 +18,11 @@ accounts/<name>.env  (chmod 600)
   BLU_USER=...  BLU_PASS=...              the Blu login of this account
   HAMYAR_URL=https://<uni>-admin.hamyared.ir  HAMYAR_TOKEN=hbk_...   optional: money OUT rows go to Hamyar's ledger
 
-Round (every --interval seconds, accounts one after another to keep memory low):
+Schedule (Blu must not take us for a bot): an account is read once every --interval seconds (5 h), right after its
+login is set or changed, and at once when Blu's money SMS for its card ("واریز پول" …) reaches AryallehPay from the
+owner's SMS forwarder (card_agents.sms_wake); between reads only /api/bank/wake is asked, every --tick seconds, without
+opening Blu. A failed read is retried after 30 minutes.
+Read (accounts one after another to keep memory low):
   1. open Blu; log in with the saved password when needed. When Blu texts an SMS code to the account owner, the agent
      asks AryallehPay (POST /api/bank/code/want): the card's panel page shows a box; the agent polls for 15 minutes.
   2. read the latest transactions, open the detail of each new deposit (sender card, name, tracking no.) and post
@@ -432,6 +436,48 @@ def bad_login(cfg, mark=False):
         return False
 
 
+RETRY_AFTER_ERROR = 30 * 60
+
+
+def login_key(cfg):
+    import hashlib
+    return hashlib.sha256(("%s\n%s" % (cfg.get("BLU_USER", ""), cfg.get("BLU_PASS", ""))).encode("utf-8")).hexdigest()[:16]
+
+
+def due(cfg, interval):
+    """Why this account should be read now, or None. Blu is opened rarely so it does not take us for a bot: every
+    `interval` seconds, right after a new or changed login, and when a money SMS from Blu for this card reached
+    AryallehPay since the last read (asked without opening Blu)."""
+    try:
+        with open(os.path.join(cfg["PROFILE_DIR"], ".last-read")) as f:
+            at, key = f.read().split()
+        at = float(at)
+    except (OSError, ValueError):
+        return "first read"
+    if key != login_key(cfg):
+        return "login changed"
+    if time.time() - at >= interval:
+        return "every %dh" % max(1, interval // 3600)
+    try:
+        if pay(cfg, "/api/bank/wake").get("wake"):
+            return "Blu money SMS"
+    except Exception as e:
+        log(cfg["NAME"], "wake check failed:", str(e)[:120])
+    return None
+
+
+def mark_read(cfg, retry_in=None, interval=None):
+    """Remembers the read (or, after an error, schedules a retry in retry_in seconds instead of a whole interval)."""
+    at = time.time() if retry_in is None else time.time() - interval + retry_in
+    with open(os.path.join(cfg["PROFILE_DIR"], ".last-read"), "w") as f:
+        f.write("%f %s" % (at, login_key(cfg)))
+    if retry_in is None:
+        try:
+            pay(cfg, "/api/bank/wake", {"read": True})
+        except Exception as e:
+            log(cfg["NAME"], "read time not sent:", str(e)[:120])
+
+
 def round_for(pw, cfg):
     ctx = open_context(pw, cfg)
     try:
@@ -446,7 +492,9 @@ def main():
     ap = argparse.ArgumentParser(description="AryallehPay Blu agent (server)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check"); c.add_argument("name")
-    r = sub.add_parser("run"); r.add_argument("--interval", type=int, default=300)
+    r = sub.add_parser("run")
+    r.add_argument("--interval", type=int, default=5 * 3600, help="seconds between reads of one account (Blu must not see a bot)")
+    r.add_argument("--tick", type=int, default=60, help="seconds between the cheap wake checks (no bank login)")
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
     if args.cmd == "check":
@@ -465,17 +513,22 @@ def main():
             for cfg in all_accounts():
                 if bad_login(cfg):
                     continue  # Blu said this password is wrong: wait for a new one instead of getting the account locked
+                why = due(cfg, args.interval)
+                if not why:
+                    continue
+                log(cfg["NAME"], "reading Blu:", why)
                 try:
                     round_for(pw, cfg)
+                    mark_read(cfg)
                 except Exception as e:
                     if "password is wrong" in str(e):
                         bad_login(cfg, mark=True)
+                    mark_read(cfg, retry_in=RETRY_AFTER_ERROR, interval=args.interval)
                     try:
                         status(cfg, "✗ " + str(e)[:250])
                     except Exception:
                         log(cfg["NAME"], "error:", str(e)[:300])
-            time.sleep(max(60, args.interval))
-
+            time.sleep(max(30, args.tick))
 
 if __name__ == "__main__":
     main()
