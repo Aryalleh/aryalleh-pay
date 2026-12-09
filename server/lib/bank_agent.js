@@ -205,13 +205,27 @@ export async function wantCode(env, card) {
     }
 }
 
-/** The code typed in the panel, handed out once. */
+/** The bank's login SMS, as the SMS forwarder posts it to /api/sms/receive: "بلو / کد ورود به بلو … CODE: 123456". */
+const LOGIN_SMS = /کد\s*ورود[\s\S]*?(?:CODE|کد)\s*[:：]\s*([0-9۰-۹٠-٩]{4,8})/i;
+
+/** The code typed in the panel or, failing that, read from the bank's login SMS the forwarder sent after the agent
+ *  asked; handed out once. */
 export async function takeCode(env, cardId) {
     const r = await env.DB.prepare(
-        "SELECT code FROM card_agents WHERE card_id = ? AND code IS NOT NULL AND code_wanted_at > datetime('now', '-15 minutes')").bind(cardId).first();
+        "SELECT code, code_wanted_at FROM card_agents WHERE card_id = ? AND code_wanted_at > datetime('now', '-15 minutes')").bind(cardId).first();
     if (!r) return null;
+    let code = r.code;
+    if (!code) {
+        const { results } = await env.DB.prepare(
+            "SELECT raw_message FROM sms_logs WHERE received_at >= ? ORDER BY id DESC LIMIT 20").bind(r.code_wanted_at).all();
+        for (const m of results || []) {
+            const hit = LOGIN_SMS.exec(m.raw_message || "");
+            if (hit) { code = digits(hit[1]); break; }
+        }
+    }
+    if (!code) return null;
     await env.DB.prepare("UPDATE card_agents SET code = NULL, code_wanted_at = NULL WHERE card_id = ?").bind(cardId).run();
-    return r.code;
+    return code;
 }
 
 export async function giveCode(env, cardId, code) {
