@@ -10,7 +10,9 @@ Blu has no public API, so this drives Blu's web app (app.blubank.com) in a headl
 (cookies + the device keys Blu stores in the browser) survives restarts. Based on Hamyar's bank-agent
 (hamyar/bank-agent/hamyar_bank_agent.py), which did the same against Hamyar.
 
-One file per Blu account:  accounts/<name>.env  (chmod 600)
+Accounts: those a service set up in its own panel (e.g. a Hamyar university's bank page), fetched each round from
+AryallehPay with server.env (PAY_URL=..., AGENT_SERVER_TOKEN=..., chmod 600), and/or one file per Blu account:
+accounts/<name>.env  (chmod 600)
   PAY_URL=https://pay.aryalleh.ir         AryallehPay
   PAY_TOKEN=apb_...                       panel → کارت‌ها → عامل بانک (the card of this Blu account)
   BLU_USER=...  BLU_PASS=...              the Blu login of this account
@@ -71,12 +73,64 @@ def account_names():
     return sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(HERE, "accounts", "*.env")))
 
 
+def load_server():
+    """server.env (chmod 600): PAY_URL + AGENT_SERVER_TOKEN. With it the agent also reads every account a service set
+    up in its own panel (e.g. a Hamyar university's bank page), fetched from AryallehPay each round. None without it."""
+    path = os.path.join(HERE, "server.env")
+    if not os.path.exists(path):
+        return None
+    cfg = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                cfg[k.strip()] = v.strip().strip('"').strip("'")
+    return cfg if cfg.get("PAY_URL") and cfg.get("AGENT_SERVER_TOKEN") else None
+
+
+def remote_accounts(server):
+    """The accounts services set up, as account configs (name card<id>, its own browser profile)."""
+    out = []
+    for a in post(server["PAY_URL"].rstrip("/") + "/api/bank/accounts", server["AGENT_SERVER_TOKEN"])["accounts"]:
+        if a.get("bank") != "blu":
+            continue
+        name = "card%d" % int(a["card_id"])
+        cfg = {"NAME": name, "PAY_URL": server["PAY_URL"], "PAY_TOKEN": server["AGENT_SERVER_TOKEN"],
+               "CARD_ID": str(int(a["card_id"])), "BLU_USER": a["username"], "BLU_PASS": a["password"],
+               "PROFILE_DIR": os.path.join(HERE, "profiles", name)}
+        os.makedirs(cfg["PROFILE_DIR"], mode=0o700, exist_ok=True)
+        out.append(cfg)
+    return out
+
+
+def all_accounts():
+    """Local account files first, then the ones services set up (a card a local file already reads is skipped)."""
+    accounts, cards = [], set()
+    for name in account_names():
+        try:
+            cfg = load_account(name)
+            cards.add(int(pay(cfg, "/api/bank/ping")["card"].get("id") or 0))
+            accounts.append(cfg)
+        except Exception as e:
+            log(name, "skipped:", str(e)[:200])
+    server = load_server()
+    if server:
+        try:
+            accounts += [a for a in remote_accounts(server) if int(a["CARD_ID"]) not in cards]
+        except Exception as e:
+            log("server", "account list not read:", str(e)[:200])
+    return accounts
+
+
 # ----------------------------- HTTP -----------------------------
-def post(url, token, payload=None, unwrap=None):
+def post(url, token, payload=None, unwrap=None, card_id=None):
     if not url.startswith("https://") and not os.environ.get("ALLOW_HTTP"):
         raise RuntimeError("only https:// (%s)" % url)
-    req = urllib.request.Request(url, data=json.dumps(payload or {}).encode("utf-8"), method="POST", headers={
-        "Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "aryalleh-blu-agent/1"})
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "aryalleh-blu-agent/1"}
+    if card_id:
+        headers["X-Card-Id"] = str(card_id)  # the agent server's token acts for the card named here
+    req = urllib.request.Request(url, data=json.dumps(payload or {}).encode("utf-8"), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             body = json.loads(r.read().decode("utf-8"))
@@ -88,7 +142,7 @@ def post(url, token, payload=None, unwrap=None):
 
 
 def pay(cfg, path, payload=None):
-    return post(cfg["PAY_URL"].rstrip("/") + path, cfg["PAY_TOKEN"], payload)
+    return post(cfg["PAY_URL"].rstrip("/") + path, cfg["PAY_TOKEN"], payload, card_id=cfg.get("CARD_ID"))
 
 
 def hamyar(cfg, path, payload=None):
@@ -362,6 +416,22 @@ def sync(page, cfg, max_details=15):
     return "، ".join(msg) or "تراکنش تازه‌ای نیست"
 
 
+def bad_login(cfg, mark=False):
+    """True while the username/password Blu rejected are still the ones set (kept in the account's profile folder)."""
+    import hashlib
+    path = os.path.join(cfg["PROFILE_DIR"], ".bad-login")
+    h = hashlib.sha256(("%s\n%s" % (cfg.get("BLU_USER", ""), cfg.get("BLU_PASS", ""))).encode("utf-8")).hexdigest()
+    if mark:
+        with open(path, "w") as f:
+            f.write(h)
+        return True
+    try:
+        with open(path) as f:
+            return f.read().strip() == h
+    except OSError:
+        return False
+
+
 def round_for(pw, cfg):
     ctx = open_context(pw, cfg)
     try:
@@ -380,21 +450,30 @@ def main():
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
     if args.cmd == "check":
-        cfg = load_account(args.name)
+        if args.name.startswith("card") and load_server():
+            cfg = next((a for a in remote_accounts(load_server()) if a["NAME"] == args.name), None)
+            if not cfg:
+                sys.exit("no account %s on AryallehPay" % args.name)
+        else:
+            cfg = load_account(args.name)
         log(args.name, "AryallehPay:", pay(cfg, "/api/bank/ping")["card"])
         with sync_playwright() as pw:
             round_for(pw, cfg)
         return
     with sync_playwright() as pw:
         while True:
-            for name in account_names():
+            for cfg in all_accounts():
+                if bad_login(cfg):
+                    continue  # Blu said this password is wrong: wait for a new one instead of getting the account locked
                 try:
-                    round_for(pw, load_account(name))
+                    round_for(pw, cfg)
                 except Exception as e:
+                    if "password is wrong" in str(e):
+                        bad_login(cfg, mark=True)
                     try:
-                        status(load_account(name), "✗ " + str(e)[:250])
+                        status(cfg, "✗ " + str(e)[:250])
                     except Exception:
-                        log(name, "error:", str(e)[:300])
+                        log(cfg["NAME"], "error:", str(e)[:300])
             time.sleep(max(60, args.interval))
 
 

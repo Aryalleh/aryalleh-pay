@@ -43,15 +43,30 @@ export async function cardAgents(env) {
     return new Map((results || []).map((r) => [r.card_id, r]));
 }
 
-/** The active card whose agent token is in the Authorization header, or null. */
+/** True for the agent server's token (env AGENT_SERVER_TOKEN): it may act for any card with a bank login. */
+export async function isAgentServer(env, token) {
+    if (!env.AGENT_SERVER_TOKEN || !token) return false;
+    return (await sha256Hex(token)) === (await sha256Hex(env.AGENT_SERVER_TOKEN));
+}
+
+/** The active card whose agent token is in the Authorization header, or null. The agent server sends its own token
+ *  and names the card in X-Card-Id (only cards with a bank login set by a service, lib/bank_logins.js). */
 export async function agentCard(request, env) {
     const auth = request.headers.get("Authorization") || "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    if (!token.startsWith("apb_")) return null;
-    const card = await env.DB.prepare(
-        `SELECT c.* FROM card_agents a JOIN cards c ON c.id = a.card_id WHERE a.token_hash = ? AND c.is_active = 1`
-    ).bind(await sha256Hex(token)).first();
-    if (card) await env.DB.prepare("UPDATE card_agents SET seen_at = datetime('now') WHERE card_id = ?").bind(card.id).run();
+    let card = null;
+    if (token.startsWith("apb_")) {
+        card = await env.DB.prepare(
+            `SELECT c.* FROM card_agents a JOIN cards c ON c.id = a.card_id WHERE a.token_hash = ? AND c.is_active = 1`
+        ).bind(await sha256Hex(token)).first();
+    } else if (await isAgentServer(env, token)) {
+        const id = parseInt(request.headers.get("X-Card-Id") || "", 10);
+        if (id > 0) card = await env.DB.prepare(
+            `SELECT c.* FROM bank_logins l JOIN cards c ON c.id = l.card_id JOIN card_agents a ON a.card_id = c.id WHERE c.id = ? AND c.is_active = 1`
+        ).bind(id).first();
+    }
+    if (!card) return null;
+    await env.DB.prepare("UPDATE card_agents SET seen_at = datetime('now') WHERE card_id = ?").bind(card.id).run();
     return card;
 }
 
@@ -198,6 +213,13 @@ export async function listDeposits(env, limit = 300) {
 /** The agent saw the bank's code screen: the panel shows a box for this card, and the admin hears it on Telegram. */
 export async function wantCode(env, card) {
     await env.DB.prepare("UPDATE card_agents SET code_wanted_at = datetime('now'), code = NULL WHERE card_id = ?").bind(card.id).run();
+    // a card a service set up (lib/bank_logins.js): that service hears it too, its admins give the code in its own panel
+    const owner = await env.DB.prepare(
+        `SELECT s.callback_url FROM bank_logins l JOIN services s ON s.id = l.service_id WHERE l.card_id = ? AND s.is_active = 1`).bind(card.id).first();
+    if (owner?.callback_url) {
+        await post(owner.callback_url, { event: "bank.code_wanted", card_number: card.card_number, card_label: card.label,
+            expires_minutes: 15 }).catch(() => {});
+    }
     const cfg = await getBotSettings(env);
     if (cfg.bot_token && cfg.admin_chat_id) {
         await sendMessage(cfg.bot_token, cfg.admin_chat_id,

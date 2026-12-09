@@ -367,3 +367,22 @@ service with no card list may use any card). Then the service's `callback_url` g
 Panel → «واریزی‌های بانک» lists them with the delivery status and a resend button for failed callbacks.
 
 Existing databases: `wrangler d1 execute aryalleh_pay --remote --file=migrations/0002_bank_agents.sql`.
+
+## Bank logins set by a service (server bank agent)
+
+A service manages the bank login of its own card; the server bank agent reads that account. Every call:
+`POST`, `Authorization: Bearer <service_token>`, JSON body, answer `{ok, accounts:[...]}` or `{ok:false, error}`.
+
+| Path | Body | Does |
+|---|---|---|
+| `/api/service/bank/get` | — | the service's cards with a login: `card_number, owner_name, username, password_set, agent_status, agent_seen_at, code_wanted, last_deposit_at` (never the password) |
+| `/api/service/bank/set` | `card_number, username, password?, owner_name?, sheba?` | creates/updates the login; a new card is created and linked to the service; empty password keeps the stored one |
+| `/api/service/bank/remove` | `card_number` | the agent stops reading it (card and deposits stay) |
+| `/api/service/bank/code` | `card_number, code` | the bank's SMS code for the waiting agent |
+
+When the bank asks for its SMS code, the service's callback gets `{"event":"bank.code_wanted","card_number":...,"expires_minutes":15}`.
+If no one gives it, a Blu login SMS that reaches `/api/sms/receive` after the request is used.
+
+Passwords are AES-GCM encrypted with the `BANK_LOGIN_KEY` secret. The agent server lists them with
+`POST /api/bank/accounts` (`Bearer <AGENT_SERVER_TOKEN>`) and calls the other `/api/bank/*` endpoints with the same
+token plus `X-Card-Id: <card_id>`.

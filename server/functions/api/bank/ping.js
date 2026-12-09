@@ -5,5 +5,5 @@
 import { withAgent } from "../../../lib/agent_api.js";
 
 export const onRequestPost = (context) => withAgent(context, async (card) => ({
-    card: { label: card.label, last4: String(card.card_number).slice(-4), owner_name: card.owner_name },
+    card: { id: card.id, label: card.label, last4: String(card.card_number).slice(-4), owner_name: card.owner_name },
 }));
