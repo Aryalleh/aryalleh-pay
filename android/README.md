@@ -1,6 +1,6 @@
 # Aryalleh Pay SMS Forwarder
 
-اپلیکیشن اندرویدی که پیامک‌های بانکی دریافتی روی گوشی را به‌صورت خودکار به سرور Aryalleh Pay (Cloudflare Pages) ارسال می‌کند تا پرداخت‌ها به‌صورت خودکار تشخیص داده شوند.
+اپلیکیشن اندرویدی که پیامک‌های بانکی دریافتی روی گوشی را به‌صورت خودکار به [سرور Aryalleh Pay](../server/) (Cloudflare Pages) ارسال می‌کند تا پرداخت‌ها به‌صورت خودکار تشخیص داده شوند.
 
 ## دانلود
 
@@ -99,12 +99,11 @@ app/src/main/java/com/aryalleh/smspay/
 ### با Android Studio
 
 ```bash
-git clone https://github.com/Aryalleh/aryalleh-pay-apk
-cd aryalleh-pay-apk
-git checkout claude/android-sms-receiver-obfxun
+git clone https://github.com/Aryalleh/aryalleh-pay
+cd aryalleh-pay/android
 ```
 
-سپس پروژه را در Android Studio باز کنید، بگذارید Gradle sync کامل شود، و از منو:
+سپس پوشهٔ `android/` را در Android Studio باز کنید، بگذارید Gradle sync کامل شود، و از منو:
 **Build → Build Bundle(s) / APK(s) → Build APK(s)**
 
 خروجی:
